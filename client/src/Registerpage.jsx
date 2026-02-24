@@ -1,11 +1,15 @@
 import React, { useState } from "react";
-import axios from 'axios';
+import { useNavigate } from "react-router-dom";
+import { http } from "./api/http";
 
 const RegisterPage = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [retypePassword, setRetypePassword] = useState("");
   const [passwordMatch, setPasswordMatch] = useState(true);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
   const handlePasswordChange = (event) => {
     setPassword(event.target.value);
@@ -17,15 +21,31 @@ const RegisterPage = () => {
   };
   async function handleRegister(event) {
     event.preventDefault();
-    const response= await axios.post("https://myblogs-7clj.onrender.com/register", {
-            username: username,
-            password: password,
-    });
-    if(response.status === 200){
-        alert("Register Success");
-        window.location.href = '/login';
-    }else{
-        alert("Register Failed");
+    setError("");
+    if (!username || username.length < 3) {
+      setError("Username must be at least 3 characters.");
+      return;
+    }
+    if (!password || password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+    if (password !== retypePassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await http.post("/auth/register", { username, password });
+      navigate("/login", { replace: true });
+    } catch (err) {
+      const msg =
+        err?.response?.data?.error?.message ||
+        "Registration failed. Please try again.";
+      setError(msg);
+    } finally {
+      setLoading(false);
     }
     
   }
@@ -37,6 +57,11 @@ const RegisterPage = () => {
         <form className='flex flex-col gap-4'
         onSubmit={handleRegister}
         >
+          {error ? (
+            <div className="text-red-600 text-sm bg-white/60 border border-red-200 rounded p-2">
+              {error}
+            </div>
+          ) : null}
           <input
             type="text"
             placeholder='Username'
@@ -65,12 +90,10 @@ const RegisterPage = () => {
           )}
           <button
             className='bg-blue-500 text-white p-2 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500'
+            disabled={loading}
           >
-            Register
+            {loading ? "Creating account..." : "Register"}
           </button>
-          <p className='text-center'>
-            "password is encrypted before sending to server"
-          </p>
         </form>
       </div>
     </div>

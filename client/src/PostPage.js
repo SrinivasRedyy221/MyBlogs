@@ -1,27 +1,23 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { formatISO9075 } from 'date-fns';
-import {UserContext} from "./UserContext";
 import { Link } from "react-router-dom";
+import { useAuth } from "./auth/AuthContext";
+import { http } from "./api/http";
 
 function PostPage() {
   const [postInfo, setPostInfo] = useState(null); // Initialize with null
-  const {userInfo} = useContext(UserContext);
+  const { user } = useAuth();
   const { id } = useParams();
   
   useEffect(() => {
-    fetch(`https://myblogs-7clj.onrender.com/posts/${id}`, {
-      method: "GET",
-      credentials: "include"
-    })
-    .then(res => res.json())
-    .then(data => {
-      setPostInfo(data);
-    })
-    .catch(error => {
-      console.error("Error fetching post:", error);
-      setPostInfo(null);
-    });
+    http
+      .get(`/posts/${id}`)
+      .then((res) => setPostInfo(res.data))
+      .catch((error) => {
+        console.error("Error fetching post:", error);
+        setPostInfo(null);
+      });
   }, [id]); 
 
   if (!postInfo) {
@@ -32,12 +28,12 @@ function PostPage() {
   const formattedDate = createdAtDate ? formatISO9075(createdAtDate) : "N/A";
 
   async function handleDelete(){
-    const response = await fetch(`https://myblogs-7clj.onrender.com/posts/${id}`, {
-      method: "DELETE",
-      credentials: "include"
-    })
-    if(response.ok){
-      console.log("Deleted")
+    try {
+      await http.delete(`/posts/${id}`);
+      window.location.href = "/";
+    } catch (err) {
+      console.error("Delete failed:", err);
+      alert(err?.response?.data?.error?.message || "Failed to delete.");
     }
   }
 
@@ -55,7 +51,7 @@ function PostPage() {
       </div>
       
       
-      {userInfo._id === postInfo.author._id ?
+      {user?.id && postInfo?.author?._id && user.id === postInfo.author._id ?
         <div className="flex justify-center gap-5">
           <Link to={`/edit/${postInfo._id}`} className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
             Edit this post
@@ -64,9 +60,9 @@ function PostPage() {
           onClick={handleDelete}>
             Delete
           </Link> 
-      </div> : <div>Author can make the edits</div>}
+      </div> : null}
       
-      {/* <img src={`https://myblogs-7clj.onrender.com/${postInfo.cover}`} alt="Cover of the post" className='w-1/2 mx-auto' /> */}
+      {/* Cover image is not enabled in the current backend (storage not configured) */}
       <h2 className="text-xl font-bold text-center">{postInfo.summary}</h2>
 
       <div className="text-center" dangerouslySetInnerHTML={{ __html: postInfo.content }} />
